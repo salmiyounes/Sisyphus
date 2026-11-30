@@ -173,18 +173,18 @@ class ChessBoard(Structure):
 
     _fields_ = [
         ("_squares", c_int * SQUARE_NB),
-        ("numMoves", c_int),
+        ("_numMoves", c_int),
         ("_color", c_int),
         ("_castle", c_int),
-        ("mg", c_int * 2),
-        ("eg", c_int * 2),
-        ("gamePhase", c_int),
+        ("_mg", c_int * 2),
+        ("_eg", c_int * 2),
+        ("_gamePhase", c_int),
         ("_bb_squares", c_uint64 * 12),
-        ("m_history", c_uint64 * 8192),
+        ("_m_history", c_uint64 * 8192),
         ("_occ", c_uint64 * 3),
-        ("ep", c_uint64),
+        ("_ep", c_uint64),
         ("_hash", c_uint64),
-        ("pawn_hash", c_uint64),
+        ("_pawn_hash", c_uint64),
     ]
 
     # NOTE: Idea taken from the capstone bindings:
@@ -222,34 +222,55 @@ class ChessBoard(Structure):
     def hash(self) -> BitBoard:
         return cast(BitBoard, self._hash)
 
+    @property
+    def enp(self) -> Square:
+        return get_lsb(self._ep)
+
 
 class Entry(Structure):
     """A C structure that represents a transposition table entry storing position evaluations and best moves."""
 
     _fields_ = [
-        ("key", c_uint64),
-        ("score", c_int),
-        ("depth", c_int),
-        ("flag", c_int),
+        ("_key", c_uint64),
+        ("_score", c_int),
+        ("_depth", c_int),
+        ("_flag", c_int),
     ]
 
 
 class Table(Structure):
     """A C structure representing a transposition table with size, mask and array of position entries."""
 
-    _fields_ = [("size", c_int), ("mask", c_int), ("entry", POINTER(Entry))]
+    _fields_ = [("_size", c_int), ("_mask", c_int), ("_entry", POINTER(Entry))]
 
 
 class Search(Structure):
     """A C structure that manages chess engine search state including node count, stop flag, and transposition table."""
 
-    _fields_ = [("nodes", c_int), ("stop", c_bool), ("num", c_int), ("table", Table)]
+    _fields_ = [
+        ("_nodes", c_int),
+        ("_stop", c_bool),
+        ("_num", c_int),
+        ("_table", Table),
+    ]
+
+    @property
+    def nodes(self) -> int:
+        return cast(int, self._nodes)
+
+    @property
+    def stop(self) -> bool:
+        return cast(bool, self._stop)
+
+    @property
+    def num(self) -> int:
+        return cast(int, self._num)
 
 
 class Undo(Structure):
     """A C structure that stores information needed to undo a chess move, including captured pieces, castling rights, and en passant state."""
 
-    _fields_ = [("_capture", c_int), ("castle", c_int), ("_ep", c_uint64)]
+    _fields_ = [("_capture", c_int), ("_castle", c_int), ("_ep", c_uint64)]
 
     @property
     def capture(self) -> int:
@@ -258,6 +279,10 @@ class Undo(Structure):
     @property
     def ep(self) -> Square:
         return get_lsb(self._ep)
+
+    @property
+    def castle(self) -> int:
+        return cast(int, self._castle)
 
 
 try:
@@ -1095,7 +1120,7 @@ class Searcher:
     @property
     def nodes(self) -> int:
         """Number of nodes searched."""
-        return cast(int, self.search.nodes)
+        return self.search.nodes
 
     @property
     def is_searching(self) -> bool:
@@ -1164,8 +1189,8 @@ class BaseBoard:
             return NotImplemented
 
         return (
-            self.baseboard.castle == other.baseboard.castle
-            and self.baseboard.ep == other.baseboard.ep
+            self.castling_rights() == other.castling_rights()
+            and self.enp_square() == other.enp_square()
             and all(self.piece_at(sq) == other.piece_at(sq) for sq in range(SQUARE_NB))
         )
 
@@ -1295,6 +1320,9 @@ class BaseBoard:
 
     def castling_rights(self) -> int:
         return self.baseboard.castle
+
+    def enp_square(self) -> Square:
+        return self.baseboard.enp
 
     def clear(self) -> None:
         chess_lib.board_clear(self.ptr)
