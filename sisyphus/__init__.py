@@ -544,6 +544,197 @@ chess_lib.best_move.argtypes = [POINTER(Search), POINTER(ChessBoard), POINTER(c_
 chess_lib.best_move.restype = c_int
 
 
+# Typed wrappers around the raw C library functions.
+
+BoardPtr: TypeAlias = Any  # byref(ChessBoard) / POINTER(ChessBoard)
+UndoPtr: TypeAlias = Any  # byref(Undo) / POINTER(Undo)
+SearchPtr: TypeAlias = Any  # byref(Search) / POINTER(Search)
+MovePtr: TypeAlias = Any  # byref(c_uint32) / POINTER(c_uint32)
+MoveBuffer: TypeAlias = Any  # Array[c_uint32]
+
+
+def lib_get_lsb(bb: int) -> int:
+    return cast(int, chess_lib.get_lsb(bb))
+
+
+def lib_get_msb(bb: int) -> int:
+    return cast(int, chess_lib.get_msb(bb))
+
+
+def lib_popcount(bb: int) -> int:
+    return cast(int, chess_lib.popcount(bb))
+
+
+def lib_several(bb: int) -> bool:
+    return cast(bool, chess_lib.several(bb))
+
+
+def lib_test_bit(bb: int, sq: int) -> bool:
+    return cast(bool, chess_lib.test_bit(bb, sq))
+
+
+def lib_square(rank: int, file: int) -> int:
+    return cast(int, chess_lib.square(rank, file))
+
+
+def lib_file_of(sq: int) -> int:
+    return cast(int, chess_lib.file_of(sq))
+
+
+def lib_rank_of(sq: int) -> int:
+    return cast(int, chess_lib.rank_of(sq))
+
+
+def lib_bb_init() -> None:
+    chess_lib.bb_init()
+
+
+def lib_bb_print(bb: int) -> None:
+    chess_lib.bb_print(bb)
+
+
+def lib_bb_attacks_to_king_square(board: BoardPtr, occ: int) -> int:
+    return cast(int, chess_lib.bb_attacks_to_king_square(board, occ))
+
+
+def lib_bb_attacks_to_square(board: BoardPtr, sq: int, occ: int) -> int:
+    return cast(int, chess_lib.bb_attacks_to_square(board, sq, occ))
+
+
+def lib_board_init(board: BoardPtr) -> None:
+    chess_lib.board_init(board)
+
+
+def lib_board_load_fen(board: BoardPtr, fen: bytes) -> None:
+    chess_lib.board_load_fen(board, fen)
+
+
+def lib_print_board(board: BoardPtr) -> None:
+    chess_lib.print_board(board)
+
+
+def lib_board_to_fen(board: BoardPtr, buffer: Array[c_char]) -> None:
+    chess_lib.board_to_fen(board, buffer)
+
+
+def lib_perft_test(board: BoardPtr, depth: int) -> int:
+    return cast(int, chess_lib.perft_test(board, depth))
+
+
+def lib_board_clear(board: BoardPtr) -> None:
+    chess_lib.board_clear(board)
+
+
+def lib_board_copy(dst: BoardPtr, src: BoardPtr) -> None:
+    chess_lib.board_copy(dst, src)
+
+
+def lib_board_drawn_by_insufficient_material(board: BoardPtr, color: int) -> bool:
+    return cast(bool, chess_lib.board_drawn_by_insufficient_material(board, color))
+
+
+def lib_gen_black_attacks_against(
+    board: BoardPtr, moves: MoveBuffer, target: int
+) -> int:
+    return cast(int, chess_lib.gen_black_attacks_against(board, moves, target))
+
+
+def lib_gen_white_attacks_against(
+    board: BoardPtr, moves: MoveBuffer, target: int
+) -> int:
+    return cast(int, chess_lib.gen_white_attacks_against(board, moves, target))
+
+
+def lib_gen_attacks(board: BoardPtr, moves: MoveBuffer) -> int:
+    return cast(int, chess_lib.gen_attacks(board, moves))
+
+
+def lib_gen_moves(board: BoardPtr, moves: MoveBuffer) -> int:
+    return cast(int, chess_lib.gen_moves(board, moves))
+
+
+def lib_gen_legal_moves(board: BoardPtr, moves: MoveBuffer) -> int:
+    return cast(int, chess_lib.gen_legal_moves(board, moves))
+
+
+def lib_illegal_to_move(board: BoardPtr) -> int:
+    return cast(int, chess_lib.illegal_to_move(board))
+
+
+def lib_is_check(board: BoardPtr) -> int:
+    return cast(int, chess_lib.is_check(board))
+
+
+def lib_is_valid(board: BoardPtr) -> bool:
+    return cast(bool, chess_lib.is_valid(board))
+
+
+def lib_is_mate(board: BoardPtr) -> bool:
+    return cast(bool, chess_lib.is_mate(board))
+
+
+def lib_do_move(board: BoardPtr, move: int, undo: UndoPtr) -> None:
+    chess_lib.do_move(board, move, undo)
+
+
+def lib_undo_move(board: BoardPtr, move: int, undo: UndoPtr) -> None:
+    chess_lib.undo_move(board, move, undo)
+
+
+def lib_move_to_str(move: int) -> bytes | None:
+    return cast("bytes | None", chess_lib.move_to_str(move))
+
+
+def lib_make_move(board: BoardPtr, move: int) -> bool:
+    return cast(bool, chess_lib.make_move(board, move))
+
+
+def lib_is_en_passant(board: BoardPtr, move: int) -> bool:
+    return cast(bool, chess_lib.is_en_passant(board, move))
+
+
+def lib_extract_from(move: int) -> int:
+    return cast(int, chess_lib.extract_from(move))
+
+
+def lib_extract_to(move: int) -> int:
+    return cast(int, chess_lib.extract_to(move))
+
+
+def lib_extract_piece(move: int) -> int:
+    return cast(int, chess_lib.extract_piece(move))
+
+
+def lib_extract_flags(move: int) -> int:
+    return cast(int, chess_lib.extract_flags(move))
+
+
+def lib_encode_move(src: int, dst: int, piece: int, flags: int) -> int:
+    return cast(int, chess_lib.encode_move(src, dst, piece, flags))
+
+
+def lib_do_null_move_pruning(board: BoardPtr, undo: UndoPtr) -> None:
+    chess_lib.do_null_move_pruning(board, undo)
+
+
+def lib_undo_null_move_pruning(board: BoardPtr, undo: UndoPtr) -> None:
+    chess_lib.undo_null_move_pruning(board, undo)
+
+
+def lib_thread_init(
+    search: SearchPtr, board: BoardPtr, move: MovePtr, time_s: float, debug: bool
+) -> None:
+    chess_lib.thread_init(search, board, move, time_s, debug)
+
+
+def lib_thread_stop(search: SearchPtr) -> None:
+    chess_lib.thread_stop(search)
+
+
+def lib_best_move(search: SearchPtr, board: BoardPtr, move: MovePtr) -> int:
+    return cast(int, chess_lib.best_move(search, board, move))
+
+
 class IllegalMoveError(ValueError):
     """Exception raised when attempting to make an illegal chess move."""
 
@@ -619,7 +810,7 @@ def popcount(bbit: BitBoard) -> int:
     Returns:
         The number of set bits
     """
-    return cast(int, chess_lib.popcount(bbit))
+    return lib_popcount(bbit)
 
 
 def test_bit(bbit: BitBoard, sq: Square) -> bool:
@@ -632,7 +823,7 @@ def test_bit(bbit: BitBoard, sq: Square) -> bool:
     Returns:
         True if the bit is set, False otherwise
     """
-    return cast(bool, chess_lib.test_bit(bbit, sq))
+    return lib_test_bit(bbit, sq)
 
 
 def make_square(rank: Square, file: Square) -> Square:
@@ -946,7 +1137,7 @@ class Move:
             str: The move in SAN format
         """
         try:
-            result = cast("bytes | None", chess_lib.move_to_str(hash(self)))
+            result = lib_move_to_str(hash(self))
             if not result:
                 return ""
             return result.decode("utf-8")
@@ -1100,7 +1291,7 @@ class SquareSet:
         Returns:
             Empty string after printing the board
         """
-        chess_lib.bb_print(self.mask)
+        lib_bb_print(self.mask)
         return ""
 
     def __repr__(self) -> str:
@@ -1215,7 +1406,7 @@ class Searcher:
         self._is_searching = True
         try:
             # Initialize search thread
-            chess_lib.thread_init(
+            lib_thread_init(
                 byref(self.search),
                 self.board.ptr,
                 byref(self.move),
@@ -1235,7 +1426,7 @@ class Searcher:
         """Stop the current search."""
         if self._is_searching:
             # Stop the search
-            chess_lib.thread_stop(byref(self.search))
+            lib_thread_stop(byref(self.search))
             self._is_searching = False
 
     def clear(self) -> None:
@@ -1344,10 +1535,10 @@ class BaseBoard:
 
         global _bb_initialized
         if not _bb_initialized:
-            chess_lib.bb_init()
+            lib_bb_init()
             _bb_initialized = True
 
-        chess_lib.board_init(self.ptr)
+        lib_board_init(self.ptr)
 
     def zobrist_key(self) -> BitBoard:
         """Get the Zobrist hash key for the current position.
@@ -1439,10 +1630,7 @@ class BaseBoard:
             return None
 
     def attacks_mask(self, square: Square) -> BitBoard:
-        return cast(
-            BitBoard,
-            chess_lib.bb_attacks_to_square(self.ptr, square, self.occ(BOTH).mask),
-        )
+        return lib_bb_attacks_to_square(self.ptr, square, self.occ(BOTH).mask)
 
     def attacks(self, color: Color, square: Square) -> SquareSet:
         """Get all pieces of a given color that attack a square.
@@ -1464,7 +1652,7 @@ class BaseBoard:
         return self.baseboard.enp
 
     def clear(self) -> None:
-        chess_lib.board_clear(self.ptr)
+        lib_board_clear(self.ptr)
 
     def tolist(self) -> list[PieceType | None]:
         arr: list[PieceType | None] = [None] * SQUARE_NB
@@ -1474,16 +1662,16 @@ class BaseBoard:
 
     def drawn_by_insufficient_material(self) -> bool:
         return all(
-            cast(int, chess_lib.board_drawn_by_insufficient_material(self.ptr, color))
+            lib_board_drawn_by_insufficient_material(self.ptr, color)
             for color in COLORS
         )
 
     def unicode_print(self) -> None:
-        chess_lib.print_board(self.ptr)
+        lib_print_board(self.ptr)
 
     def board_to_fen(self) -> str:
         buffer: Array[c_char] = create_string_buffer(256)
-        chess_lib.board_to_fen(self.ptr, buffer)
+        lib_board_to_fen(self.ptr, buffer)
         return buffer.value.decode("utf-8")
 
     def _validate_board_fen(self, fen: str) -> None:
@@ -1542,26 +1730,26 @@ class BaseBoard:
     def _set_fen(self, fen: str) -> None:
         backup = self.board_to_fen()
         self._validate_board_fen(fen)
-        chess_lib.board_load_fen(self.ptr, fen.encode())
-        if not chess_lib.is_valid(self.ptr):
+        lib_board_load_fen(self.ptr, fen.encode())
+        if not lib_is_valid(self.ptr):
             self._restore(backup)
             raise ValueError(f"illegal position: {fen!r}")
 
     def _restore(self, backup: str | None) -> None:
         if backup is not None:
-            chess_lib.board_load_fen(self.ptr, backup.encode())
+            lib_board_load_fen(self.ptr, backup.encode())
 
     def set_fen(self, fen: str) -> None:
         self._set_fen(fen)
 
     def is_check(self) -> bool:
-        return bool(chess_lib.is_check(self.ptr))
+        return bool(lib_is_check(self.ptr))
 
     def illegal_to_move(self) -> bool:
-        return bool(chess_lib.illegal_to_move(self.ptr))
+        return bool(lib_illegal_to_move(self.ptr))
 
-    def perft(self, depth: int | None = 1) -> int:
-        return cast(int, chess_lib.perft_test(self.ptr, depth))
+    def perft(self, depth: int = 1) -> int:
+        return lib_perft_test(self.ptr, depth)
 
     @property
     def turn(self) -> Color:
@@ -1675,16 +1863,18 @@ class Board(BaseBoard):
         self._handle_moves.clear()
         self.set_fen(fen=STARTING_FEN)
 
-    def _generate_moves(self, func_name: str) -> Iterator[Move]:
-        size = cast(int, getattr(chess_lib, func_name)(self.ptr, self._MoveBuf))
+    def _generate_moves(
+        self, gen_func: Callable[[BoardPtr, MoveBuffer], int]
+    ) -> Iterator[Move]:
+        size = gen_func(self.ptr, self._MoveBuf)
         for data in scan_move_list(self._MoveBuf[:size]):
             yield Move(*data)
 
     def generate_pseudo_legal_moves(self) -> Iterator[Move]:
-        return self._generate_moves("gen_moves")
+        return self._generate_moves(lib_gen_moves)
 
     def generate_legal_moves(self) -> Iterator[Move]:
-        return self._generate_moves("gen_legal_moves")
+        return self._generate_moves(lib_gen_legal_moves)
 
     @property
     def gen_legal_moves(self) -> LegalMoveGenerator:
@@ -1759,7 +1949,7 @@ class Board(BaseBoard):
         # NOTE: delegates to C for speed (single call, early exit on the first
         # legal move). Reference definition, also useful as a test oracle:
         # return self.is_check() and not any(self.gen_legal_moves)
-        return cast(bool, chess_lib.is_mate(self.ptr))
+        return lib_is_mate(self.ptr)
 
     def is_fifty_moves(self) -> bool:
         return False
@@ -1777,14 +1967,14 @@ class Board(BaseBoard):
 
     def is_legal(self, move: Move) -> bool:
         dummy = self.copy()
-        return cast(bool, chess_lib.make_move(dummy.ptr, hash(move)))
+        return lib_make_move(dummy.ptr, hash(move))
 
     def is_capture(self, move: Move) -> bool:
         them = self.occ(not self.turn)
         return test_bit(them.mask, move.dst_sq) or self.is_en_passant(move)
 
     def is_en_passant(self, move: Move) -> bool:
-        return cast(bool, chess_lib.is_en_passant(self.ptr, hash(move)))
+        return lib_is_en_passant(self.ptr, hash(move))
 
     def checkers(self, color: Color) -> SquareSet:
         """Get pieces giving check to a king.
@@ -1926,7 +2116,7 @@ class Board(BaseBoard):
 
     def copy(self) -> Self:
         dst = type(self)(default=False)
-        chess_lib.board_copy(dst.ptr, self.ptr)
+        lib_board_copy(dst.ptr, self.ptr)
         dst._handle_moves = self._handle_moves.copy(dst)
         return dst
 
@@ -2068,7 +2258,7 @@ class MovesStack:
         #    )
 
         undo: MoveUndo = MoveUndo(move)
-        chess_lib.do_move(self.board.ptr, hash(move), undo.ptr)
+        lib_do_move(self.board.ptr, hash(move), undo.ptr)
         self._moves_history.append((move, undo))
 
     def pop(self) -> Move:
@@ -2081,12 +2271,12 @@ class MovesStack:
         else:
             raise IndexError("pop from empty move history")
 
-        chess_lib.undo_move(self.board.ptr, hash(move), undo.ptr)
+        lib_undo_move(self.board.ptr, hash(move), undo.ptr)
         return move
 
     def push_null(self) -> None:
         undo = MoveUndo()
-        chess_lib.do_null_move_pruning(self.board.ptr, undo.ptr)
+        lib_do_null_move_pruning(self.board.ptr, undo.ptr)
         self._moves_history.append((Move.null(), undo))
 
     def pop_null(self) -> None:
@@ -2099,7 +2289,7 @@ class MovesStack:
         else:
             raise IndexError("pop from empty move history")
 
-        chess_lib.undo_null_move_pruning(self.board.ptr, undo.ptr)
+        lib_undo_null_move_pruning(self.board.ptr, undo.ptr)
 
     def peek(self) -> Move | None:
         return self._moves_history[-1][0] if self._moves_history else None
