@@ -13,6 +13,19 @@ char *xstrdup(const char *src) {
   return memcpy(s2, src, len + 1);
 }
 
+uint64_t bswap64(uint64_t x) {
+#if defined(__clang__) || defined(__GNUC__)
+  return __builtin_bswap64(x);
+#else
+  uint64_t k1 = 0x00FF00FF00FF00FFULL;
+  uint64_t k2 = 0x0000FFFF0000FFFFULL;
+  x = ((x >> 8) & k1) | ((x & k1) << 8);
+  x = ((x >> 16) & k2) | ((x & k2) << 16);
+  x = (x >> 32) | (x << 32);
+  return x;
+#endif
+}
+
 uint64_t xorshift64() {
   // https://en.wikipedia.org/wiki/Xorshift
   // https://vigna.di.unimi.it/ftp/papers/xorshift.pdf
