@@ -1,6 +1,10 @@
 #include "gen.h"
 
-// Helper functions
+static const bb PROMO_RANK[COLOR_NB] = {RANK_8, RANK_1};
+static int OFFSET_PAWN[COLOR_NB][2][2] = {
+    /* WHITE */ {{8, 16}, {-7, -9}},
+    /* BLACK */ {{-8, -16}, {7, 9}},
+};
 
 INLINE void emit_move_with_empty_flag(Move **moves, enum Square from,
                                       enum Square to, enum ColoredPiece piece) {
@@ -89,56 +93,89 @@ INLINE int gen_king_moves(Move *moves, bb srcs, bb mask, int color) {
   return gen_piece_moves(moves, srcs, mask, EMPTY_BB, color, KING);
 }
 
-INLINE int gen_white_pawn_moves(ChessBoard *board, Move *moves) {
-  Move *ptr = moves;
-  bb pawns = board->bb_squares[WHITE_PAWN];
-  bb mask = occ(board, BLACK) | board->ep;
-  bb p1 = (pawns << 8) & ~occ(board, BOTH);
-  bb p2 = ((p1 & RANK_3) << 8) & ~occ(board, BOTH);
-  bb a1 = ((pawns & 0xfefefefefefefefeL) << 7) & mask;
-  bb a2 = ((pawns & 0x7f7f7f7f7f7f7f7fL) << 9) & mask;
+INLINE int gen_pawns_moves(ChessBoard *board, Move *out, bb pawns, bb mask,
+                           enum Color color, int offsets[2][2]) {
+  Move *cursor = out;
+  enum ColoredPiece piece = make_piece_type(PAWN, color);
+  bb p1 = color ? (pawns >> 8) & ~occ(board, BOTH)
+                : (pawns << 8) & ~occ(board, BOTH);
+  bb p2 = color ? ((p1 & RANK_6) >> 8) & ~occ(board, BOTH)
+                : ((p1 & RANK_3) << 8) & ~occ(board, BOTH);
+  bb a1 = (color ? (pawns & ~FILE_H) >> 7 : (pawns & ~FILE_A) << 7) & mask;
+  bb a2 = (color ? (pawns & ~FILE_A) >> 9 : (pawns & ~FILE_H) << 9) & mask;
   int sq;
 
   while (p1) {
     pop_lsb(sq, p1);
-    if (test_bit(RANK_8, sq)) {
-      emit_promotions(&moves, sq - 8, sq, WHITE_PAWN);
+    if (test_bit(PROMO_RANK[color], sq)) {
+      emit_promotions(&out, sq - offsets[0][0], sq, piece);
     } else {
-      emit_move_with_empty_flag(&moves, sq - 8, sq, WHITE_PAWN);
+      emit_move_with_empty_flag(&out, sq - offsets[0][0], sq, piece);
     }
   }
 
   while (p2) {
     pop_lsb(sq, p2);
-    emit_move_with_empty_flag(&moves, sq - 16, sq, WHITE_PAWN);
+    emit_move_with_empty_flag(&out, sq - offsets[0][1], sq, piece);
   }
 
   while (a1) {
     pop_lsb(sq, a1);
-    if (test_bit(RANK_8, sq)) {
-      emit_promotions(&moves, sq - 7, sq, WHITE_PAWN);
+    if (test_bit(PROMO_RANK[color], sq)) {
+      emit_promotions(&out, sq + offsets[1][0], sq, piece);
     } else {
       if (test_bit(board->ep, sq)) {
-        emit_en_passant(&moves, sq - 7, sq, WHITE_PAWN);
+        emit_en_passant(&out, sq + offsets[1][0], sq, piece);
       } else {
-        emit_move_with_empty_flag(&moves, sq - 7, sq, WHITE_PAWN);
+        emit_move_with_empty_flag(&out, sq + offsets[1][0], sq, piece);
       }
     }
   }
 
   while (a2) {
     pop_lsb(sq, a2);
-    if (test_bit(RANK_8, sq)) {
-      emit_promotions(&moves, sq - 9, sq, WHITE_PAWN);
+    if (test_bit(PROMO_RANK[color], sq)) {
+      emit_promotions(&out, sq + offsets[1][1], sq, piece);
     } else {
       if (test_bit(board->ep, sq)) {
-        emit_en_passant(&moves, sq - 9, sq, WHITE_PAWN);
+        emit_en_passant(&out, sq + offsets[1][1], sq, piece);
       } else {
-        emit_move_with_empty_flag(&moves, sq - 9, sq, WHITE_PAWN);
+        emit_move_with_empty_flag(&out, sq + offsets[1][1], sq, piece);
       }
     }
   }
-  return moves - ptr;
+
+  return (int)(out - cursor);
+}
+
+INLINE int gen_pawn_attacks_against(ChessBoard *board, Move *out, bb pawns,
+                                    bb mask, enum Color color,
+                                    int offsets[2][2]) {
+  (void)board;
+  Move *cursor = out;
+  enum ColoredPiece piece = make_piece_type(PAWN, color);
+  bb a1 = (color ? (pawns & ~FILE_H) >> 7 : (pawns & ~FILE_A) << 7) & mask;
+  bb a2 = (color ? (pawns & ~FILE_A) >> 9 : (pawns & ~FILE_H) << 9) & mask;
+  int sq;
+
+  while (a1) {
+    pop_lsb(sq, a1);
+    emit_move_with_empty_flag(&out, sq + offsets[1][0], sq, piece);
+  }
+
+  while (a2) {
+    pop_lsb(sq, a2);
+    emit_move_with_empty_flag(&out, sq + offsets[1][1], sq, piece);
+  }
+
+  return (int)(out - cursor);
+}
+
+INLINE int gen_white_pawn_moves(ChessBoard *board, Move *moves) {
+  enum Color us = board->color;
+  bb pawns = board->bb_squares[WHITE_PAWN];
+  bb mask = occ(board, BLACK) | board->ep;
+  return gen_pawns_moves(board, moves, pawns, mask, us, OFFSET_PAWN[us]);
 }
 
 INLINE int gen_white_knight_moves(ChessBoard *board, Move *moves) {
@@ -207,22 +244,10 @@ INLINE int gen_white_moves(ChessBoard *board, Move *moves) {
 
 INLINE int gen_white_pawn_attacks_against(ChessBoard *board, Move *moves,
                                           bb mask) {
-  Move *ptr = moves;
+  enum Color us = board->color;
   bb pawns = board->bb_squares[WHITE_PAWN];
-  bb a1 = ((pawns & 0xfefefefefefefefeL) << 7) & mask;
-  bb a2 = ((pawns & 0x7f7f7f7f7f7f7f7fL) << 9) & mask;
-  int sq;
-
-  while (a1) {
-    pop_lsb(sq, a1);
-    emit_move_with_empty_flag(&moves, sq - 7, sq, WHITE_PAWN);
-  }
-
-  while (a2) {
-    pop_lsb(sq, a2);
-    emit_move_with_empty_flag(&moves, sq - 9, sq, WHITE_PAWN);
-  }
-  return moves - ptr;
+  return gen_pawn_attacks_against(board, moves, pawns, mask, us,
+                                  OFFSET_PAWN[us]);
 }
 
 INLINE int gen_white_knight_attacks_against(ChessBoard *board, Move *moves,
@@ -271,52 +296,10 @@ INLINE int gen_white_checks(ChessBoard *board, Move *moves) {
 }
 
 INLINE int gen_black_pawn_moves(ChessBoard *board, Move *moves) {
-  Move *ptr = moves;
+  enum Color us = board->color;
   bb pawns = board->bb_squares[BLACK_PAWN];
   bb mask = occ(board, WHITE) | board->ep;
-  bb p1 = (pawns >> 8) & ~occ(board, BOTH);
-  bb p2 = ((p1 & RANK_6) >> 8) & ~occ(board, BOTH);
-  bb a1 = ((pawns & 0x7f7f7f7f7f7f7f7fL) >> 7) & mask;
-  bb a2 = ((pawns & 0xfefefefefefefefeL) >> 9) & mask;
-  int sq;
-
-  while (p1) {
-    pop_lsb(sq, p1);
-    if (test_bit(RANK_1, sq)) {
-      emit_promotions(&moves, sq + 8, sq, BLACK_PAWN);
-    } else {
-      emit_move_with_empty_flag(&moves, sq + 8, sq, BLACK_PAWN);
-    }
-  }
-  while (p2) {
-    pop_lsb(sq, p2);
-    emit_move_with_empty_flag(&moves, sq + 16, sq, BLACK_PAWN);
-  }
-  while (a1) {
-    pop_lsb(sq, a1);
-    if (test_bit(RANK_1, sq)) {
-      emit_promotions(&moves, sq + 7, sq, BLACK_PAWN);
-    } else {
-      if (test_bit(board->ep, sq)) {
-        emit_en_passant(&moves, sq + 7, sq, BLACK_PAWN);
-      } else {
-        emit_move_with_empty_flag(&moves, sq + 7, sq, BLACK_PAWN);
-      }
-    }
-  }
-  while (a2) {
-    pop_lsb(sq, a2);
-    if (test_bit(RANK_1, sq)) {
-      emit_promotions(&moves, sq + 9, sq, BLACK_PAWN);
-    } else {
-      if (test_bit(board->ep, sq)) {
-        emit_en_passant(&moves, sq + 9, sq, BLACK_PAWN);
-      } else {
-        emit_move_with_empty_flag(&moves, sq + 9, sq, BLACK_PAWN);
-      }
-    }
-  }
-  return moves - ptr;
+  return gen_pawns_moves(board, moves, pawns, mask, us, OFFSET_PAWN[us]);
 }
 
 INLINE int gen_black_knight_moves(ChessBoard *board, Move *moves) {
@@ -385,22 +368,11 @@ INLINE int gen_black_moves(ChessBoard *board, Move *moves) {
 
 INLINE int gen_black_pawn_attacks_against(ChessBoard *board, Move *moves,
                                           bb mask) {
+  enum Color us = board->color;
   Move *ptr = moves;
   bb pawns = board->bb_squares[BLACK_PAWN];
-  bb a1 = ((pawns & 0x7f7f7f7f7f7f7f7fL) >> 7) & mask;
-  bb a2 = ((pawns & 0xfefefefefefefefeL) >> 9) & mask;
-  int sq;
-
-  while (a1) {
-    pop_lsb(sq, a1);
-    emit_move_with_empty_flag(&moves, sq + 7, sq, BLACK_PAWN);
-  }
-
-  while (a2) {
-    pop_lsb(sq, a2);
-    emit_move_with_empty_flag(&moves, sq + 9, sq, BLACK_PAWN);
-  }
-  return moves - ptr;
+  return gen_pawn_attacks_against(board, moves, pawns, mask, us,
+                                  OFFSET_PAWN[us]);
 }
 
 INLINE int gen_black_knight_attacks_against(ChessBoard *board, Move *moves,
@@ -454,9 +426,7 @@ INLINE int gen_moves(ChessBoard *board, Move *moves) {
 }
 
 INLINE int gen_attacks(ChessBoard *board, Move *moves) {
-  return board->color
-             ? gen_black_attacks_against(board, moves, occ(board, WHITE))
-             : gen_white_attacks_against(board, moves, occ(board, BLACK));
+  return gen_black_attacks_against(board, moves, occ(board, board->color));
 }
 
 INLINE int gen_legal_moves(ChessBoard *board, Move *moves) {
